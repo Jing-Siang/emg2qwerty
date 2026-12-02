@@ -278,3 +278,55 @@ class TDSConvEncoder(nn.Module):
 
     def forward(self, inputs: torch.Tensor) -> torch.Tensor:
         return self.tds_conv_blocks(inputs)  # (T, N, num_features)
+
+
+class BiLSTMEncoder(nn.Module):
+    """A (bi)directional LSTM encoder for inputs of shape (T, N, num_features).
+
+    Variable-length (padded) batches are handled via packed sequences so that
+    the backward direction does not start by reading padding.
+
+    Returns a tensor of shape (T, N, hidden_size * num_directions).
+
+    Args:
+        num_features (int): ``num_features`` for an input of shape
+            (T, N, num_features).
+        hidden_size (int): Number of hidden units per LSTM direction.
+        num_layers (int): Number of stacked LSTM layers. (default: 2)
+        dropout (float): Dropout between stacked LSTM layers. (default: 0.0)
+        bidirectional (bool): Whether to use a bidirectional LSTM.
+            (default: ``True``)
+    """
+
+    def __init__(
+        self,
+        num_features: int,
+        hidden_size: int,
+        num_layers: int = 2,
+        dropout: float = 0.0,
+        bidirectional: bool = True,
+    ) -> None:
+        super().__init__()
+        self.lstm = nn.LSTM(
+            input_size=num_features,
+            hidden_size=hidden_size,
+            num_layers=num_layers,
+            dropout=dropout if num_layers > 1 else 0.0,
+            bidirectional=bidirectional,
+        )
+        self.out_features = hidden_size * (2 if bidirectional else 1)
+
+    def forward(
+        self, inputs: torch.Tensor, lengths: torch.Tensor | None = None
+    ) -> torch.Tensor:
+        if lengths is None:
+            x, _ = self.lstm(inputs)
+            return x  # (T, N, out_features)
+
+        T = inputs.shape[0]
+        packed = nn.utils.rnn.pack_padded_sequence(
+            inputs, lengths.cpu(), enforce_sorted=False
+        )
+        x, _ = self.lstm(packed)
+        x, _ = nn.utils.rnn.pad_packed_sequence(x, total_length=T)
+        return x  # (T, N, out_features)

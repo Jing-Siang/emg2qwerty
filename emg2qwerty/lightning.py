@@ -22,6 +22,7 @@ from emg2qwerty.charset import charset
 from emg2qwerty.data import LabelData, WindowedEMGDataset
 from emg2qwerty.metrics import CharacterErrorRates
 from emg2qwerty.modules import (
+    BiLSTMEncoder,
     MultiBandRotationInvariantMLP,
     SpectrogramNorm,
     TDSConvEncoder,
@@ -194,7 +195,9 @@ class TDSConvCTCModule(pl.LightningModule):
             }
         )
 
-    def forward(self, inputs: torch.Tensor) -> torch.Tensor:
+    def forward(
+        self, inputs: torch.Tensor, input_lengths: torch.Tensor | None = None
+    ) -> torch.Tensor:
         return self.model(inputs)
 
     def _step(
@@ -206,7 +209,7 @@ class TDSConvCTCModule(pl.LightningModule):
         target_lengths = batch["target_lengths"]
         N = len(input_lengths)  # batch_size
 
-        emissions = self.forward(inputs)
+        emissions = self.forward(inputs, input_lengths)
 
         # Shrink input lengths by an amount equivalent to the conv encoder's
         # temporal receptive field to compute output activation lengths for CTCLoss.
@@ -269,3 +272,82 @@ class TDSConvCTCModule(pl.LightningModule):
             optimizer_config=self.hparams.optimizer,
             lr_scheduler_config=self.hparams.lr_scheduler,
         )
+
+
+class TDSConvBiLSTMCTCModule(TDSConvCTCModule):
+    """Hybrid model: the baseline TDS conv encoder extracts local features
+    (~1s receptive field), followed by a BiLSTM that models long-range context
+    across the whole window before the CTC classifier.
+
+    Reuses the loss, decoding and metrics logic of `TDSConvCTCModule`.
+    """
+
+    def __init__(
+        self,
+        in_features: int,
+        mlp_features: Sequence[int],
+        block_channels: Sequence[int],
+        kernel_width: int,
+        lstm_hidden_size: int,
+        lstm_num_layers: int,
+        lstm_dropout: float,
+        bidirectional: bool,
+        optimizer: DictConfig,
+        lr_scheduler: DictConfig,
+        decoder: DictConfig,
+    ) -> None:
+        super().__init__(
+            in_features=in_features,
+            mlp_features=mlp_features,
+            block_channels=block_channels,
+            kernel_width=kernel_width,
+            optimizer=optimizer,
+            lr_scheduler=lr_scheduler,
+            decoder=decoder,
+        )
+        self.save_hyperparameters()
+
+        num_features = self.NUM_BANDS * mlp_features[-1]
+
+        # Replace the baseline model with: front end -> TDS -> BiLSTM -> classifier
+        del self.model
+        self.frontend = nn.Sequential(
+            # (T, N, bands=2, C=16, freq)
+            SpectrogramNorm(channels=self.NUM_BANDS * self.ELECTRODE_CHANNELS),
+            # (T, N, bands=2, mlp_features[-1])
+            MultiBandRotationInvariantMLP(
+                in_features=in_features,
+                mlp_features=mlp_features,
+                num_bands=self.NUM_BANDS,
+            ),
+            # (T, N, num_features)
+            nn.Flatten(start_dim=2),
+            # (T', N, num_features), T' = T - len(block_channels) * (kernel_width - 1)
+            TDSConvEncoder(
+                num_features=num_features,
+                block_channels=block_channels,
+                kernel_width=kernel_width,
+            ),
+        )
+        self.lstm = BiLSTMEncoder(
+            num_features=num_features,
+            hidden_size=lstm_hidden_size,
+            num_layers=lstm_num_layers,
+            dropout=lstm_dropout,
+            bidirectional=bidirectional,
+        )
+        self.classifier = nn.Sequential(
+            nn.Linear(self.lstm.out_features, charset().num_classes),
+            nn.LogSoftmax(dim=-1),
+        )
+
+    def forward(
+        self, inputs: torch.Tensor, input_lengths: torch.Tensor | None = None
+    ) -> torch.Tensor:
+        x = self.frontend(inputs)  # (T', N, num_features)
+        lengths = None
+        if input_lengths is not None:
+            # TDS convs are unpadded, so each sequence shrinks by the same amount
+            lengths = (input_lengths - (inputs.shape[0] - x.shape[0])).clamp(min=1)
+        x = self.lstm(x, lengths)  # (T', N, lstm.out_features)
+        return self.classifier(x)  # (T', N, num_classes)
