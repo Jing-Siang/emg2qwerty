@@ -53,3 +53,7 @@ bids_data
 
 # LM
 wikitext-103-raw*
+
+# Run outputs (training logs and terminal captures)
+run_logs/
+*.log
