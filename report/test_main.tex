@@ -1,0 +1,19 @@
+% Standalone compile check for the hybrid sections (not part of the group report).
+% Mimics the NeurIPS layout closely enough to check syntax, references and page length.
+\documentclass[10pt]{article}
+\usepackage[letterpaper, textwidth=5.5in, textheight=9in]{geometry}
+\usepackage[numbers]{natbib}
+\usepackage{booktabs,graphicx,amsmath,tikz}
+\usetikzlibrary{positioning,arrows.meta}
+\input{hybrid_results}
+
+\begin{document}
+\section{Methods}
+\input{methods_hybrid}
+\section{Results}
+\input{results_hybrid}
+\section{Discussion}
+\input{discussion_hybrid}
+\bibliographystyle{plainnat}
+\bibliography{hybrid_refs}
+\end{document}

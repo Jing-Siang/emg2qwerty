@@ -1,0 +1,72 @@
+% ===================== DISCUSSION: CNN+RNN hybrid =====================
+
+\subsection{Why the CNN+RNN hybrid works}
+\label{sec:discussion-hybrid}
+
+\paragraph{Context helps detect keystrokes more than it helps identify them.}
+The error breakdown suggests that the baseline's main weakness is
+\emph{detecting} keystrokes, not \emph{identifying} them. It sees only the past
+1\,s and has no memory beyond it. During fast typing, the muscle activity of
+neighboring keystrokes overlaps, and such a window tends to merge or miss them,
+which shows up as deletions. The BiLSTM can use the rhythm of the surrounding
+keystrokes, and the activity that continues after a key press, to decide how
+many keystrokes occurred, and it more than halves the deletion rate.
+Substitutions improve far less. Telling neighboring keys apart depends on fine
+spatial and spectral differences in the signal itself, which more temporal
+context cannot provide. The remaining error is therefore limited by the input
+representation, not by the temporal model. Channel and preprocessing choices
+(Sec.~\textbf{[ref to teammates' sections]}) or a language model at decoding
+time are the natural next steps.
+
+\paragraph{Recurrence, not size.}
+The 128-unit hybrid closes most of the gap with only 24\% more parameters than
+the baseline. This rules out the simplest alternative explanation, that the
+hybrid wins only because it is larger, and points to the recurrent architecture
+itself. The 128-unit model also removes almost as many deletions as the full
+hybrid. This fits the view that what the LSTM adds is long-range context for
+keystroke detection, which needs little extra capacity.
+
+\paragraph{Recurrent layers slow down the start of CTC training.}
+Early in CTC training, the cheapest way to reduce the loss is to predict the
+blank label everywhere. A model leaves this stage only once its classifier
+receives features that carry keystroke information. In the baseline, the
+classifier sits directly on top of residual convolutional features, and it
+leaves the blank stage as soon as the learning rate reaches its full value. In
+the hybrid, a randomly initialized LSTM without a skip connection sits between
+these features and the classifier, and gradients must pass back through its
+gates. The LSTM first has to learn to pass the information through. The delay
+grows when the LSTM is narrower (128 vs.\ 256 units) and is largest without the
+backward direction (epoch \LongHybUniEscape\ vs.\ \LongHybEscape).
+
+This is an optimization effect, not missing information: the forward-only model
+sees strictly more past context than the baseline, which starts learning at
+epoch 11. In practice it matters. Under a fixed budget with a decaying learning
+rate, a model that starts late is undertrained, which is why the 40-epoch
+ablations are inconclusive and why the forward-only model is still behind at 80
+epochs. A residual connection around the LSTM, or a shorter warm-up, are
+natural fixes that we did not test.
+
+\paragraph{Bidirectionality and real-time use.}
+Our best model is bidirectional, so it needs the future part of the input and
+cannot decode online without added latency. Because the forward-only model was
+still limited by its late start, our experiments do not tell how much of the
+gain requires future context. The large gap between the two variants is at
+least partly an optimization effect. A causal hybrid that trains as easily as
+the bidirectional one is the key open question for a deployable decoder.
+
+\paragraph{Generalization.}
+Under the 40-epoch budget the baseline underfits: its training and validation
+CER are close (\BaseTrainCER\% vs.\ \BaseValCER\%). The hybrid fits the
+training data better than it generalizes (\HybTrainCER\% vs.\ \HybValCER\%).
+With 80 epochs, every model that started learning early overfits strongly
+(training CER about 5\% vs.\ validation CER 16--19\%), yet the hybrid still
+generalizes best. Further gains are therefore more likely to come from
+regularization or more data than from a larger model. We also checked whether
+the LSTM's recurrent state drifts when the model, trained on windows of about
+5\,s, decodes full sessions lasting several minutes. It does not: the gap
+between validation and test CER is smaller for the hybrid than for the baseline.
+
+\paragraph{Limitations.}
+All results are for a single subject, the ablations use a single seed (seed
+standard deviation at 40 epochs: at most 0.6 CER), and decoding is greedy,
+without a language model.

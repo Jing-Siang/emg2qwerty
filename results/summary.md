@@ -1,34 +1,50 @@
 # Results: baseline vs TDS + BiLSTM
 
-Subject 89335547, 40 epochs, greedy CTC decoding. Values are mean ± sample std over seeds when n > 1. Deletions/insertions use corrected columns (repo's DER/IER are swapped).
+Subject 89335547, greedy CTC decoding. Values are mean ± sample std over seeds when n > 1. Deletions/insertions use corrected columns (repo's DER/IER are swapped). "Starts learning" = first epoch with val CER < 99% (before that the model outputs only blanks).
 
-## Main comparison and ablations
+## Main comparison (40 epochs)
 
-| Model | Variant | Params | Seeds (n) | val CER | test CER |
+| Model | Params | Seeds (n) | val CER | test CER | Starts learning (epoch) |
 |---|---|---|---|---|---|
-| Baseline TDS | default | 5.29M | 2, 3, 1501 (3) | 22.93 ± 0.57 | 24.81 ± 0.20 |
-| TDS + BiLSTM | default | 8.95M | 2, 3, 1501 (3) | 17.60 ± 0.09 | 18.61 ± 0.04 |
-| TDS + BiLSTM | hidden 128 | 6.56M | 1501 (1) | 22.02 | 22.63 |
-| TDS + BiLSTM | unidirectional | 6.82M | 1501 (1) | 100.00 | 100.00 |
+| TDS (baseline) | 5.29M | 2, 3, 1501 (3) | 22.93 ± 0.57 | 24.81 ± 0.20 | 11, 10, 10 |
+| TDS + BiLSTM (256/dir.) | 8.95M | 2, 3, 1501 (3) | 17.60 ± 0.09 | 18.61 ± 0.04 | 18, 19, 18 |
 
-## Test error breakdown (% of target characters)
+## Test error breakdown (40 epochs, % of target characters)
 
-| Model | Variant | Substitutions | Deletions | Insertions | Total CER |
-|---|---|---|---|---|---|
-| Baseline TDS | default | 16.15 ± 0.30 | 6.25 ± 0.37 | 2.41 ± 0.16 | 24.81 ± 0.20 |
-| TDS + BiLSTM | default | 13.95 ± 0.29 | 2.43 ± 0.25 | 2.23 ± 0.04 | 18.61 ± 0.04 |
-| TDS + BiLSTM | hidden 128 | 16.40 | 3.80 | 2.42 | 22.63 |
-| TDS + BiLSTM | unidirectional | 0.00 | 100.00 | 0.00 | 100.00 |
+| Model | Substitutions | Deletions | Insertions | Total CER |
+|---|---|---|---|---|
+| TDS (baseline) | 16.15 ± 0.30 | 6.25 ± 0.37 | 2.41 ± 0.16 | 24.81 ± 0.20 |
+| TDS + BiLSTM (256/dir.) | 13.95 ± 0.29 | 2.43 ± 0.25 | 2.23 ± 0.04 | 18.61 ± 0.04 |
+
+## Ablations at 40 epochs (optimization-limited, see notes)
+
+| Model | Params | n | val CER | test CER | Subs | Dels | Ins | Starts learning (epoch) |
+|---|---|---|---|---|---|---|---|---|
+| TDS + BiLSTM, 128/dir. | 6.56M | 1 | 22.02 | 22.63 | 16.40 | 3.80 | 2.42 | 24 |
+| TDS + LSTM, forward-only | 6.82M | 1 | 100.00 | 100.00 | 0.00 | 100.00 | 0.00 | never |
+
+## Ablations at 80 epochs
+
+| Model | Params | n | val CER | test CER | Subs | Dels | Ins | Starts learning (epoch) |
+|---|---|---|---|---|---|---|---|---|
+| TDS (baseline) | 5.29M | 1 | 18.74 | 21.31 | 14.59 | 4.39 | 2.33 | 11 |
+| TDS + BiLSTM (256/dir.) | 8.95M | 1 | 15.71 | 15.78 | 12.04 | 1.86 | 1.88 | 17 |
+| TDS + BiLSTM, 128/dir. | 6.56M | 1 | 16.11 | 17.31 | 13.36 | 1.92 | 2.03 | 23 |
+| TDS + LSTM, forward-only | 6.82M | 1 | 26.94 | 27.47 | 21.07 | 3.67 | 2.72 | 51 |
 
 ## Per-run results
 
-| Model | Variant | Seed | val CER | test CER | train CER (last epoch) | Log dir |
-|---|---|---|---|---|---|---|
-| Baseline TDS | default | 2 | 22.42 | 24.59 | 21.92 | `logs/2026-12-02/21-27-59` |
-| Baseline TDS | default | 3 | 23.55 | 24.98 | 20.88 | `logs/2026-12-02/22-32-41` |
-| Baseline TDS | default | 1501 | 22.82 | 24.85 | 22.09 | `logs/2026-11-23/02-20-58` |
-| TDS + BiLSTM | default | 2 | 17.52 | 18.65 | 15.56 | `logs/2026-12-02/21-59-12` |
-| TDS + BiLSTM | default | 3 | 17.59 | 18.61 | 15.39 | `logs/2026-12-02/23-03-11` |
-| TDS + BiLSTM | default | 1501 | 17.70 | 18.56 | 14.94 | `logs/2026-11-23/06-07-03` |
-| TDS + BiLSTM | hidden 128 | 1501 | 22.02 | 22.63 | 22.00 | `logs/2026-12-02/23-37-04` |
-| TDS + BiLSTM | unidirectional | 1501 | 100.00 | 100.00 | 100.00 | `logs/2026-12-03/00-10-06` |
+| Model | Epochs | Seed | val CER | test CER | train CER (last epoch) | Starts learning | Log dir |
+|---|---|---|---|---|---|---|---|
+| TDS (baseline) | 40 | 2 | 22.42 | 24.59 | 21.92 | 10 | `logs/2026-12-02/21-27-59` |
+| TDS (baseline) | 40 | 3 | 23.55 | 24.98 | 20.88 | 10 | `logs/2026-12-02/22-32-41` |
+| TDS (baseline) | 40 | 1501 | 22.82 | 24.85 | 22.09 | 11 | `logs/2026-11-23/02-20-58` |
+| TDS + BiLSTM (256/dir.) | 40 | 2 | 17.52 | 18.65 | 15.56 | 19 | `logs/2026-12-02/21-59-12` |
+| TDS + BiLSTM (256/dir.) | 40 | 3 | 17.59 | 18.61 | 15.39 | 18 | `logs/2026-12-02/23-03-11` |
+| TDS + BiLSTM (256/dir.) | 40 | 1501 | 17.70 | 18.56 | 14.94 | 18 | `logs/2026-11-23/06-07-03` |
+| TDS + BiLSTM, 128/dir. | 40 | 1501 | 22.02 | 22.63 | 22.00 | 24 | `logs/2026-12-02/23-37-04` |
+| TDS + LSTM, forward-only | 40 | 1501 | 100.00 | 100.00 | 100.00 | never | `logs/2026-12-03/00-10-06` |
+| TDS (baseline) | 80 | 1501 | 18.74 | 21.31 | 5.11 | 11 | `logs/2026-12-03/04-45-35` |
+| TDS + BiLSTM (256/dir.) | 80 | 1501 | 15.71 | 15.78 | 4.87 | 17 | `logs/2026-12-03/01-30-50` |
+| TDS + BiLSTM, 128/dir. | 80 | 1501 | 16.11 | 17.31 | 5.86 | 23 | `logs/2026-12-03/02-37-11` |
+| TDS + LSTM, forward-only | 80 | 1501 | 26.94 | 27.47 | 28.20 | 51 | `logs/2026-12-03/03-42-51` |

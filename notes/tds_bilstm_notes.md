@@ -133,8 +133,42 @@ The figure `results/val_cer_curves.pdf` shows baseline vs hybrid (mean ± std ov
 
 Both runs spent most of their 40-epoch budget in the blank-only phase. Their
 final CERs therefore reflect *how late they started learning*, not their
-capacity or the value of future context. See section 6 for the explanation and
-section 7 for the planned fix.
+capacity or the value of future context. See section 6 for the explanation.
+The fix was to rerun every variant with an 80-epoch budget (section 4.5).
+
+### 4.5 Ablations at 80 epochs, seed 1501 (final)
+
+All four models were retrained with `trainer.max_epochs=80`, because the
+learning-rate schedule stretches to `max_epochs`. That makes these numbers
+comparable with each other but **not** with the 40-epoch table. Script:
+`scripts/run_ablation80_batch.sh`. Figure: `results/ablation80_curves.pdf`.
+
+| Model | Params | val CER | test CER | Subs | Dels | Ins | Starts learning | train CER (last epoch) |
+|---|---|---|---|---|---|---|---|---|
+| Baseline TDS | 5.29M | 18.74 | 21.31 | 14.59 | 4.39 | 2.33 | 11 | 5.1 |
+| **Hybrid 256** | 8.95M | **15.71** | **15.78** | 12.04 | 1.86 | 1.88 | 17 | 4.9 |
+| Hybrid 128 | 6.56M | 16.11 | 17.31 | 13.36 | 1.92 | 2.03 | 23 | 5.9 |
+| Forward-only (256) | 6.82M | 26.94 | 27.47 | 21.07 | 3.67 | 2.72 | **51** | 28.2 |
+
+What the 80-epoch runs show:
+- **The gain comes from recurrence, not size.** Hidden 128 has only 1.27M (24%)
+  more parameters than the baseline, yet it cuts test CER from 21.3 to 17.3.
+  That is 72% of the full hybrid's improvement (21.3 → 15.8). Its deletions
+  (1.92) are almost as low as the full hybrid's (1.86).
+- **The hybrid's advantage survives a longer budget.** Test CER 15.8 vs 21.3,
+  i.e. 26% fewer errors, the same relative gain as at 40 epochs (25%). Both
+  models improve with more epochs.
+- **Forward-only is still optimization-limited.** It started learning only at
+  epoch 51, when the learning rate had already decayed a lot. It ended at 27.5,
+  worse than the baseline, and had flattened out (val 27.3 at epochs 75 and 80)
+  because the learning rate was near zero. So we **cannot** measure the value of
+  future context from this run. What it shows is that removing the backward
+  direction makes training much harder: it starts learning 34 epochs later than
+  the bidirectional model.
+- **With 80 epochs all models overfit strongly:** train CER ≈ 5 vs val ≈ 16–19
+  (except forward-only). The hybrid still generalizes best.
+- **Caveat:** single seed. At 40 epochs, seed std was ≤ 0.6 CER, so the 1.5-CER
+  gap between hidden 128 and hidden 256 is suggestive but not conclusive.
 
 ## 5. Observations and interpretation (for Results and Discussion)
 
@@ -161,8 +195,20 @@ section 7 for the planned fix.
    afterwards. It passes the baseline around epoch 23, and it was still improving
    at epoch 40 while the baseline had leveled off. So the 40-epoch budget, if
    anything, works against the hybrid.
+6. **The gain comes from recurrence, not parameter count** (80-epoch ablation,
+   4.5). The hidden-128 hybrid gets 72% of the improvement with only 24% more
+   parameters than the baseline, and nearly all of the deletion reduction.
+7. **The advantage holds with a longer budget:** −26% test CER at 80 epochs vs
+   −25% at 40.
+8. **The backward direction matters for trainability.** Forward-only starts
+   learning at epoch 51 (vs 17 for bidirectional) and ends worse than the
+   baseline. Because it was still optimization-limited, this doesn't measure the
+   value of future *information*. That remains an open question: answering it
+   would need a fix for the slow start, e.g. a skip connection around the LSTM.
+   This is also the real-time trade-off: a causal (deployable) decoder would need
+   that fix.
 
-## 6. Why smaller / forward-only LSTMs start learning later (hypothesis)
+## 6. Why smaller / forward-only LSTMs start learning later (hypothesis, supported at 80 epochs)
 
 - **CTC's blank-only phase:** predicting blank for every frame is the cheapest
   way to lower the loss early. To leave that phase, the classifier needs input
@@ -174,11 +220,15 @@ section 7 for the planned fix.
   blank phase right when the warm-up ends (epoch 10).
 - **The delay grows as the LSTM gets narrower or loses its backward direction:**
 
-  | LSTM | Output size | Starts learning at |
+  | LSTM | Output size | Starts learning at (40 ep / 80 ep budget) |
   |---|---|---|
-  | Bidirectional, 256 per direction | 512 | ~18 |
-  | Bidirectional, 128 per direction | 256 | 24 |
-  | Forward-only, 256 | 256 | never in 40 |
+  | none (baseline) | — | 10–11 / 11 |
+  | Bidirectional, 256 per direction | 512 | 18–19 / 17 |
+  | Bidirectional, 128 per direction | 256 | 24 / 23 |
+  | Forward-only, 256 | 256 | never / 51 |
+
+  The order is the same under both budgets, so it is a property of the model, not
+  of a particular run.
 
   Wider layers are generally easier to optimize, and a forward-only LSTM must
   carry information over many steps in its memory instead of getting it from a
@@ -189,32 +239,23 @@ section 7 for the planned fix.
 - **Why "too little time":** after the warm-up, the learning rate follows a cosine
   curve down to ~0 (1e-6) at epoch 40. A model that starts learning at epoch 24 has only
   16 epochs left, at an already shrinking learning rate.
-- **How to test it:** an 80-epoch budget (do they reach good CERs with enough
-  time?), a short warm-up (does starting earlier help?), or a skip connection
-  around the LSTM (should start learning about as early as the baseline).
+- **Evidence from 80 epochs:** with enough time, hidden 128 reaches 17.3 test CER
+  (vs 22.6 at 40 epochs), so its 40-epoch result was indeed limited by its late
+  start. Forward-only starts at 51 and is still held back.
+- **Not yet tested:** a short warm-up, or a skip connection around the LSTM (the
+  classifier sees LSTM output + TDS features), which should start learning about
+  as early as the baseline. Good "future work" items for the report.
 
 ## 7. Plan / status
 
 | Step | Status |
 |---|---|
 | Baseline + hybrid, 3 seeds, 40 epochs | ✅ done (section 4.1) |
-| Ablations (hidden 128, forward-only), 40 epochs | ✅ ran, but not usable (section 4.4) |
-| **Decision:** how to redo the ablations | ⏳ open |
-| Report sections (`report/`: methods, results, discussion) | ⏳ draft; finish after the ablation decision |
-| Push code, notes, results to `tds-bilstm` | ✅ |
+| Ablations (hidden 128, forward-only), 40 epochs | ✅ ran, optimization-limited (section 4.4) |
+| Ablations at 80 epochs (baseline, hybrid 256, hidden 128, forward-only) | ✅ done (section 4.5) |
+| Report sections (`report/`) | ✅ written; upload to Overleaf and edit |
+| Push code, notes, results, report to `tds-bilstm` | ✅ |
 | Merge all branches to `main`, assemble the report | Dec 6–7 |
-
-Options for the ablations (they form their own table; the main table and the
-teammates stay at 40 epochs):
-
-1. **80 epochs** for hybrid 256, hidden 128 and forward-only (~3.5 h), optionally
-   plus the baseline at 80 (~1 h more). Hybrid 256 must be rerun at 80 as the
-   reference point, because the cosine schedule stretches to `max_epochs`, so
-   80-epoch and 40-epoch numbers can't share a table.
-2. **Report as-is**, as a training-dynamics finding (section 6); the capacity and
-   future-context questions stay open.
-3. **2-epoch warm-up** (`lr_scheduler.scheduler.warmup_epochs=2`) at 40 epochs for
-   the same 3 variants (~1.75 h). Tests whether the warm-up causes the slow start.
 
 ## 8. Report outline (NeurIPS 2024 template, ≤ 7 pages; `\usepackage[final]{neurips_2024}`)
 
@@ -224,9 +265,11 @@ teammates stay at 40 epochs):
   re-explain sEMG decoding. End with bullet-point findings.
 - **Methods:** architecture diagram; the context table in section 3; the shared
   protocol; the packed-sequence detail; the metric-column note.
-- **Results:** main table (4.1), error breakdown (4.2), val CER figure, ablations.
-- **Discussion:** observations 2–5; training dynamics (section 6); bidirectional
+- **Results:** main table (4.1), error breakdown (4.2), val CER figure, ablation
+  table with 40 and 80 epochs (4.4–4.5), ablation curves figure.
+- **Discussion:** observations 2–8; training dynamics (section 6); bidirectional
   vs real-time; substitutions as the next bottleneck.
+- Ready-made LaTeX for all of this is in `report/` (see `report/README.md`).
 - **Contribution statement:** I designed, implemented and ran the hybrid and its
   ablations, and the shared baseline seeds (adjust for the group).
 - **AI usage statement (required):** Claude Code (Anthropic) was used to help
@@ -250,4 +293,7 @@ teammates stay at 40 epochs):
 - **2026-12-03:** batch finished (all 6 runs exited cleanly). Main results final
   (section 4.1). Both ablations spent most of the budget in CTC's blank-only phase,
   so they were diagnosed as optimization-limited (sections 4.4 and 6).
-  Ablation redo pending decision.
+  Reran all four variants at 80 epochs (`scripts/run_ablation80_batch.sh`, all
+  exited cleanly). Result: the gain comes from recurrence, not size; forward-only
+  is still optimization-limited (section 4.5). Wrote the report sections in
+  `report/`.

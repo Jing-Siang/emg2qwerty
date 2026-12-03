@@ -6,24 +6,64 @@
 \newcommand{\BaseTestDel}{6.3}
 \newcommand{\BaseTestIns}{2.4}
 \newcommand{\BaseSeeds}{3}
+\newcommand{\BaseEscape}{11, 10, 10}
+\newcommand{\BaseTrainCER}{21.6}
 \newcommand{\HybValCER}{17.6}
 \newcommand{\HybTestCER}{18.6}
 \newcommand{\HybTestSub}{13.9}
 \newcommand{\HybTestDel}{2.4}
 \newcommand{\HybTestIns}{2.2}
 \newcommand{\HybSeeds}{3}
+\newcommand{\HybEscape}{18, 19, 18}
+\newcommand{\HybTrainCER}{15.3}
 \newcommand{\HybSmallValCER}{22.0}
 \newcommand{\HybSmallTestCER}{22.6}
 \newcommand{\HybSmallTestSub}{16.4}
 \newcommand{\HybSmallTestDel}{3.8}
 \newcommand{\HybSmallTestIns}{2.4}
 \newcommand{\HybSmallSeeds}{1}
+\newcommand{\HybSmallEscape}{24}
+\newcommand{\HybSmallTrainCER}{22.0}
 \newcommand{\HybUniValCER}{100.0}
 \newcommand{\HybUniTestCER}{100.0}
 \newcommand{\HybUniTestSub}{0.0}
 \newcommand{\HybUniTestDel}{100.0}
 \newcommand{\HybUniTestIns}{0.0}
 \newcommand{\HybUniSeeds}{1}
+\newcommand{\HybUniEscape}{never}
+\newcommand{\HybUniTrainCER}{100.0}
+\newcommand{\LongHybValCER}{15.7}
+\newcommand{\LongHybTestCER}{15.8}
+\newcommand{\LongHybTestSub}{12.0}
+\newcommand{\LongHybTestDel}{1.9}
+\newcommand{\LongHybTestIns}{1.9}
+\newcommand{\LongHybSeeds}{1}
+\newcommand{\LongHybEscape}{17}
+\newcommand{\LongHybTrainCER}{4.9}
+\newcommand{\LongHybSmallValCER}{16.1}
+\newcommand{\LongHybSmallTestCER}{17.3}
+\newcommand{\LongHybSmallTestSub}{13.4}
+\newcommand{\LongHybSmallTestDel}{1.9}
+\newcommand{\LongHybSmallTestIns}{2.0}
+\newcommand{\LongHybSmallSeeds}{1}
+\newcommand{\LongHybSmallEscape}{23}
+\newcommand{\LongHybSmallTrainCER}{5.9}
+\newcommand{\LongHybUniValCER}{26.9}
+\newcommand{\LongHybUniTestCER}{27.5}
+\newcommand{\LongHybUniTestSub}{21.1}
+\newcommand{\LongHybUniTestDel}{3.7}
+\newcommand{\LongHybUniTestIns}{2.7}
+\newcommand{\LongHybUniSeeds}{1}
+\newcommand{\LongHybUniEscape}{51}
+\newcommand{\LongHybUniTrainCER}{28.2}
+\newcommand{\LongBaseValCER}{18.7}
+\newcommand{\LongBaseTestCER}{21.3}
+\newcommand{\LongBaseTestSub}{14.6}
+\newcommand{\LongBaseTestDel}{4.4}
+\newcommand{\LongBaseTestIns}{2.3}
+\newcommand{\LongBaseSeeds}{1}
+\newcommand{\LongBaseEscape}{11}
+\newcommand{\LongBaseTrainCER}{5.1}
 \newcommand{\HybTestRelGain}{25}
 \newcommand{\HybDelRelGain}{61}
 \newcommand{\HybSubRelGain}{14}
@@ -31,17 +71,15 @@
 \newcommand{\HybridMainTable}{%
 \begin{table}[t]
 \centering
-\caption{Baseline vs.\ CNN+RNN hybrid on subject 89335547 (40 epochs, greedy CTC decoding). CER in \%, mean $\pm$ std over seeds; $n$ = number of seeds. Ablation rows (indented) use a single seed.}
+\caption{Baseline vs.\ CNN+RNN hybrid on subject 89335547 (40 epochs, greedy CTC decoding). CER in \%, mean $\pm$ std over $n$ seeds. ``Starts learning'' is the first epoch with validation CER below 99\%, i.e.\ when the model stops predicting only blanks (one value per seed).}
 \label{tab:hybrid-main}
 \small
-\begin{tabular}{lrcrr}
+\begin{tabular}{lrcccc}
 \toprule
-Model & Params & $n$ & Val CER $\downarrow$ & Test CER $\downarrow$ \\
+Model & Params & $n$ & Val CER $\downarrow$ & Test CER $\downarrow$ & Starts learning \\
 \midrule
-TDS (baseline) & 5.29M & 3 & 22.93 $\pm$ 0.57 & 24.81 $\pm$ 0.20 \\
-TDS + BiLSTM & 8.95M & 3 & 17.60 $\pm$ 0.09 & 18.61 $\pm$ 0.04 \\
-\quad hidden 128 (param.-matched) & 6.56M & 1 & 22.02 & 22.63 \\
-\quad unidirectional & 6.82M & 1 & 100.00 & 100.00 \\
+TDS (baseline) & 5.29M & 3 & 22.93 $\pm$ 0.57 & 24.81 $\pm$ 0.20 & 11, 10, 10 \\
+TDS + BiLSTM (256/dir.) & 8.95M & 3 & 17.60 $\pm$ 0.09 & 18.61 $\pm$ 0.04 & 18, 19, 18 \\
 \bottomrule
 \end{tabular}
 \end{table}}
@@ -49,7 +87,7 @@ TDS + BiLSTM & 8.95M & 3 & 17.60 $\pm$ 0.09 & 18.61 $\pm$ 0.04 \\
 \newcommand{\HybridErrorTable}{%
 \begin{table}[t]
 \centering
-\caption{Test error breakdown (\% of target characters), mean $\pm$ std over seeds. Deletions = missed keystrokes; insertions = spurious keystrokes. The emg2qwerty code labels these two columns the other way round (IER/DER); we verified the correct mapping with constructed examples.}
+\caption{Test error breakdown (40 epochs; \% of target characters), mean $\pm$ std over seeds. Deletions = missed keystrokes, insertions = spurious keystrokes. The emg2qwerty code labels these two columns the other way round (IER/DER); we verified the mapping with constructed examples.}
 \label{tab:hybrid-errors}
 \small
 \begin{tabular}{lcccc}
@@ -57,7 +95,27 @@ TDS + BiLSTM & 8.95M & 3 & 17.60 $\pm$ 0.09 & 18.61 $\pm$ 0.04 \\
 Model & Substitutions & Deletions & Insertions & CER \\
 \midrule
 TDS (baseline) & 16.15 $\pm$ 0.30 & 6.25 $\pm$ 0.37 & 2.41 $\pm$ 0.16 & 24.81 $\pm$ 0.20 \\
-TDS + BiLSTM & 13.95 $\pm$ 0.29 & 2.43 $\pm$ 0.25 & 2.23 $\pm$ 0.04 & 18.61 $\pm$ 0.04 \\
+TDS + BiLSTM (256/dir.) & 13.95 $\pm$ 0.29 & 2.43 $\pm$ 0.25 & 2.23 $\pm$ 0.04 & 18.61 $\pm$ 0.04 \\
+\bottomrule
+\end{tabular}
+\end{table}}
+
+\newcommand{\HybridAblationTable}{%
+\begin{table}[t]
+\centering
+\caption{Ablations (single seed, CER in \%). Left: the shared 40-epoch budget; right: an 80-epoch budget (all models retrained, since the learning-rate schedule depends on the budget). ``Start'' = first epoch with validation CER below 99\%.}
+\label{tab:hybrid-ablation}
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lr|ccc|ccc}
+\toprule
+ & & \multicolumn{3}{c|}{40 epochs} & \multicolumn{3}{c}{80 epochs} \\
+Model & Params & Start & Val & Test & Start & Val & Test \\
+\midrule
+TDS (baseline) & 5.29M & 11 & 22.8 & 24.9 & 11 & 18.7 & 21.3 \\
+TDS + BiLSTM (256/dir.) & 8.95M & 18 & 17.7 & 18.6 & 17 & 15.7 & 15.8 \\
+TDS + BiLSTM, 128/dir. & 6.56M & 24 & 22.0 & 22.6 & 23 & 16.1 & 17.3 \\
+TDS + LSTM, forward-only & 6.82M & never ($>$40) & 100.0 & 100.0 & 51 & 26.9 & 27.5 \\
 \bottomrule
 \end{tabular}
 \end{table}}

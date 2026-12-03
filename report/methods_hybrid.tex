@@ -1,0 +1,105 @@
+% ===================== METHODS: CNN+RNN hybrid =====================
+% Put inside the group's Methods section. Needs in the preamble:
+%   \usepackage{booktabs,graphicx,tikz}  \usetikzlibrary{positioning,arrows.meta}
+%   \input{hybrid_results}
+% Citations use natbib (\citep), which neurips_2024.sty loads.
+
+\subsection{CNN+RNN hybrid: TDS convolutions followed by a BiLSTM}
+\label{sec:method-hybrid}
+
+\paragraph{Motivation.}
+Typing produces sEMG structure on two time scales. A single keystroke is a
+\emph{local} burst of muscle activity lasting roughly 50--300\,ms, but deciding
+which keys were pressed, and how many, also depends on \emph{longer-range}
+context: typing rhythm, which hand is active, and keystrokes that follow each
+other within tens of milliseconds during fast typing. The baseline encoder is
+purely convolutional. Its four TDS blocks~\citep{hannun2019tds}, each with
+kernel width 32, give a receptive field of $4 \times 31 + 1 = 125$ spectrogram
+frames, i.e.\ 1\,s at 125\,Hz. Because each convolution output is aligned to the
+last frame of its window, this 1\,s lies entirely in the past. Convolutions are
+well suited to local patterns, while recurrent networks can carry information
+over arbitrarily long spans. Following conv+RNN CTC models in speech
+recognition~\citep{amodei2016deepspeech2}, we let the convolutions extract local
+features and add a recurrent layer that models context across the whole input.
+
+\paragraph{Architecture.}
+The hybrid (Fig.~\ref{fig:hybrid-arch}) keeps the baseline's front end and TDS
+encoder unchanged, so any difference from the baseline comes from the added
+recurrent layer. Log-spectrograms of the 32 channels (33 frequency bins,
+125 frames/s) pass through per-channel batch normalization and a
+rotation-invariant MLP per wristband (384 units). The two bands are concatenated
+into 768 features per frame and fed through the four TDS blocks. On top of
+these, a two-layer bidirectional LSTM~\citep{hochreiter1997lstm,schuster1997brnn}
+with 256 hidden units per direction (dropout 0.2 between layers) reads the whole
+input in both time directions. A linear layer maps its 512-dimensional output
+to 99 classes (characters plus the CTC blank), and the model is trained with
+CTC loss~\citep{graves2006ctc}. The hybrid has 8.95M parameters; the baseline
+has 5.29M.
+
+Validation batches contain windows of different lengths, padded at the end. A
+naive bidirectional LSTM would start its backward pass on these padding frames.
+We therefore pack the sequences, using each window's length after the TDS blocks
+(each block trims 31 frames). We verified that a padded batch gives outputs
+identical to running each window on its own.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  node distance=6.5mm,
+  blk/.style={draw, rounded corners=2pt, align=center, font=\scriptsize,
+              minimum height=9mm, inner sep=2pt, text width=#1},
+  blk/.default=14mm,
+  arr/.style={-{Latex[length=1.6mm]}, semithick}]
+  \node[blk=13mm] (in) {log-spec.\\ 32 ch.\ $\times$ 33};
+  \node[blk=17mm, right=of in] (fe) {BatchNorm +\\ rot.-inv.\ MLP\\ (per band)};
+  \node[blk=17mm, right=of fe, fill=blue!8] (tds) {$4\times$ TDS conv\\ (past 1\,s)};
+  \node[blk=16mm, right=of tds, fill=orange!12] (lstm) {$2\times$ BiLSTM\\ 256/direction};
+  \node[blk=13mm, right=of lstm] (out) {Linear +\\ log-softmax\\ $\rightarrow$ CTC};
+  \draw[arr] (in) -- (fe);
+  \draw[arr] (fe) -- node[above, font=\tiny] {768} (tds);
+  \draw[arr] (tds) -- node[above, font=\tiny] {768} (lstm);
+  \draw[arr] (lstm) -- node[above, font=\tiny] {512} (out);
+\end{tikzpicture}
+\caption{CNN+RNN hybrid. The front end and TDS encoder (blue) are identical to
+the baseline and see only the past 1\,s. The BiLSTM (orange) adds context from
+the entire input in both time directions. Numbers on arrows are feature
+dimensions per frame.}
+\label{fig:hybrid-arch}
+\end{figure}
+
+\paragraph{Ablations.}
+Two variants separate the effect of recurrence from that of model size and
+direction:
+\begin{itemize}
+  \item \emph{Capacity:} an LSTM with 128 units per direction (6.56M parameters,
+        only 24\% more than the baseline). If this smaller model still clearly
+        beats the baseline, the gain is not explained by parameter count.
+  \item \emph{Direction:} a forward-only LSTM with 256 units (6.82M parameters).
+        Together with the causal TDS blocks, it uses only past context, as a
+        real-time decoder would have to.
+\end{itemize}
+Under the shared 40-epoch budget, both variants spent most of their training
+predicting only blanks (Sec.~\ref{sec:results-hybrid}). We therefore also
+retrain all four models (baseline, hybrid, and both variants) with an 80-epoch
+budget. Because the learning-rate schedule stretches with the budget, 80-epoch
+results are only compared with each other.
+
+\paragraph{Training and evaluation protocol.}
+% If the group has a shared setup section, move this paragraph there.
+All runs use the provided train/validation/test split for subject 89335547 and
+otherwise the repository defaults:
+\begin{itemize}
+  \item Adam with learning rate $10^{-3}$, a 10-epoch linear warm-up (from
+        $10^{-8}$) followed by cosine decay to $10^{-6}$, and batch size 32.
+  \item 4\,s training windows with 0.9\,s of past and 0.1\,s of future padding.
+  \item Band rotation, temporal jitter and SpecAugment~\citep{park2019specaugment}
+        as data augmentation.
+  \item Greedy CTC decoding.
+\end{itemize}
+After every epoch the model is evaluated on the validation set. The checkpoint
+with the lowest validation CER is evaluated once on the test set, where each
+session is decoded in full rather than in windows. Main results use 40 epochs
+and are averaged over three seeds (1501, 2, 3); ablations use seed 1501. The
+code labels deletions and insertions the other way round (its \texttt{IER} and
+\texttt{DER} columns are swapped); we verified this with constructed examples
+and report the corrected values.
