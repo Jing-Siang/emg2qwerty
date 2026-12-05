@@ -24,7 +24,7 @@ the hybrid, substitutions make up three quarters of the remaining errors.
 
 \HybridAblationTable
 
-\paragraph{The gain comes from recurrence, not from model size.}
+\paragraph{The gain does not appear to come from model size alone.}
 Table~\ref{tab:hybrid-ablation} reports the ablations. With the 40-epoch budget
 they are inconclusive. The 128-unit model predicts only blanks until epoch
 \HybSmallEscape, and the forward-only model never gets past that stage. With 80
@@ -41,6 +41,10 @@ epochs, every model has enough time to learn:
         at epoch \LongHybUniEscape, after most of the learning-rate schedule has
         passed, and ends at \LongHybUniTestCER\%, worse than the baseline.
 \end{itemize}
+On validation CER, which we use for model selection, the 256-unit hybrid is
+the best of the 80-epoch models (\LongHybValCER\% vs.\ \LongHybSmallValCER\%
+for 128 units and \LongBaseValCER\% for the baseline), so it remains our main
+model. These 80-epoch runs use a single seed.
 
 \begin{figure}[t]
 \centering

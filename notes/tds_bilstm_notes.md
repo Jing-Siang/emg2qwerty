@@ -185,19 +185,24 @@ What the 80-epoch runs show:
      which more temporal context doesn't provide. So the next bottleneck is the
      input representation (channels, preprocessing) or decoding with a language
      model, not the temporal model. This links to the teammates' directions.
-3. **Full-session test is fine.** The LSTM trains on ~5 s windows but is tested on
-   whole sessions lasting minutes. The test−val gap is 1.0 for the hybrid and 1.9
-   for the baseline, so its recurrent state does not drift.
-4. **The baseline underfits; the hybrid overfits slightly.** Baseline train vs val
-   CER: 21.6 vs 22.9. Hybrid: 15.3 vs 17.6. Further gains are more likely from
-   regularization or more data than from a bigger model.
+3. **Full-session test: no sign of a problem, but only indirect evidence.** The
+   LSTM trains on ~5 s windows but is tested on whole sessions lasting minutes.
+   The test−val gap is 1.0 for the hybrid and 1.9 for the baseline. Val and test
+   are different sessions, so the gap also reflects session difficulty. Direct
+   check (not done yet): decode the test sessions in windows and compare.
+4. **At 40 epochs neither model has converged.** Baseline train vs val CER:
+   21.6 vs 22.9; hybrid: 15.3 vs 17.6. At 80 epochs the baseline reaches train
+   5.1 vs val 18.7, so its limitation is generalization, not capacity (val still
+   improved 22.9 → 18.7, so not classic overtraining). Further gains are more
+   likely from regularization or more data than from a bigger model.
 5. **The hybrid starts learning later** (epoch ~18 vs ~10) but improves faster
    afterwards. It passes the baseline around epoch 23, and it was still improving
    at epoch 40 while the baseline had leveled off. So the 40-epoch budget, if
    anything, works against the hybrid.
-6. **The gain comes from recurrence, not parameter count** (80-epoch ablation,
-   4.5). The hidden-128 hybrid gets 72% of the improvement with only 24% more
-   parameters than the baseline, and nearly all of the deletion reduction.
+6. **The gain suggests recurrence matters, not only parameter count** (80-epoch
+   ablation, 4.5; single seed, and no size-matched TDS baseline yet). The
+   hidden-128 hybrid gets 72% of the improvement with only 24% more parameters
+   than the baseline, and nearly all of the deletion reduction.
 7. **The advantage holds with a longer budget:** −26% test CER at 80 epochs vs
    −25% at 40.
 8. **The backward direction matters for trainability.** Forward-only starts

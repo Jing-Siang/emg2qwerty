@@ -18,13 +18,15 @@ representation, not by the temporal model. Channel and preprocessing choices
 (Sec.~\textbf{[ref to teammates' sections]}) or a language model at decoding
 time are the natural next steps.
 
-\paragraph{Recurrence, not size.}
+\paragraph{Recurrence, not only size.}
 The 128-unit hybrid closes most of the gap with only 24\% more parameters than
-the baseline. This rules out the simplest alternative explanation, that the
-hybrid wins only because it is larger, and points to the recurrent architecture
-itself. The 128-unit model also removes almost as many deletions as the full
-hybrid. This fits the view that what the LSTM adds is long-range context for
-keystroke detection, which needs little extra capacity.
+the baseline. This suggests that the hybrid does not win only because it is
+larger, and that the recurrent architecture itself contributes. The evidence is
+limited: the 128-unit result comes from a single seed, and we did not train a
+size-matched baseline (e.g.\ a wider TDS encoder with about 9M parameters),
+which would be the direct test. The 128-unit model also removes almost as many
+deletions as the full hybrid. This fits the view that what the LSTM adds is
+long-range context for keystroke detection, which needs little extra capacity.
 
 \paragraph{Recurrent layers slow down the start of CTC training.}
 Early in CTC training, the cheapest way to reduce the loss is to predict the
@@ -55,18 +57,28 @@ least partly an optimization effect. A causal hybrid that trains as easily as
 the bidirectional one is the key open question for a deployable decoder.
 
 \paragraph{Generalization.}
-Under the 40-epoch budget the baseline underfits: its training and validation
-CER are close (\BaseTrainCER\% vs.\ \BaseValCER\%). The hybrid fits the
-training data better than it generalizes (\HybTrainCER\% vs.\ \HybValCER\%).
-With 80 epochs, every model that started learning early overfits strongly
-(training CER about 5\% vs.\ validation CER 16--19\%), yet the hybrid still
-generalizes best. Further gains are therefore more likely to come from
-regularization or more data than from a larger model. We also checked whether
-the LSTM's recurrent state drifts when the model, trained on windows of about
-5\,s, decodes full sessions lasting several minutes. It does not: the gap
-between validation and test CER is smaller for the hybrid than for the baseline.
+Under the 40-epoch budget neither model has converged: the baseline's training
+and validation CER are still close (\BaseTrainCER\% vs.\ \BaseValCER\%), and the
+hybrid was still improving at the last epoch. With 80 epochs the picture
+changes. The baseline's training CER falls to \LongBaseTrainCER\% while its
+validation CER only reaches \LongBaseValCER\%, so its main limitation is
+generalization, not capacity. This is not classic overtraining, since its
+validation CER kept improving (\BaseValCER\% at 40 epochs, \LongBaseValCER\% at
+80). The hybrid shows a similar gap (\LongHybTrainCER\% vs.\ \LongHybValCER\%)
+but still generalizes best. Further gains are therefore more likely to come
+from regularization or more data than from a larger model.
+
+\paragraph{Training windows vs.\ full-session test.}
+The model is trained on windows of about 5\,s but decodes full test sessions
+lasting several minutes, so the LSTM's recurrent state could drift on long
+inputs. We see no sign of this, but only indirectly: the gap between validation
+and test CER is smaller for the hybrid than for the baseline
+(\HybValCER\% $\rightarrow$ \HybTestCER\% vs.\ \BaseValCER\% $\rightarrow$
+\BaseTestCER\%). Validation and test are different sessions, so this gap also
+reflects how hard each session is. Decoding the test sessions in windows and
+comparing with full-session decoding would test this directly.
 
 \paragraph{Limitations.}
-All results are for a single subject, the ablations use a single seed (seed
-standard deviation at 40 epochs: at most 0.6 CER), and decoding is greedy,
-without a language model.
+All results are for a single subject, the ablations and 80-epoch runs use a
+single seed (seed standard deviation at 40 epochs: at most 0.6 CER), there is no
+size-matched baseline, and decoding is greedy, without a language model.
