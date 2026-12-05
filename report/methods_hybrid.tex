@@ -99,7 +99,8 @@ otherwise the repository defaults:
 After every epoch the model is evaluated on the validation set. The checkpoint
 with the lowest validation CER is evaluated once on the test set, where each
 session is decoded in full rather than in windows. Main results use 40 epochs
-and are averaged over three seeds (1501, 2, 3); ablations use seed 1501. The
-code labels deletions and insertions the other way round (its \texttt{IER} and
-\texttt{DER} columns are swapped); we verified this with constructed examples
-and report the corrected values.
+and are averaged over three seeds (1501, 2, 3); ablations use seed 1501. Error
+types follow the emg2qwerty definition: they count the edits needed to turn the
+prediction into the reference. A substitution replaces a wrong character, a
+deletion removes a spurious (extra) character, and an insertion adds a missed
+one. Missed keystrokes therefore appear as insertions.

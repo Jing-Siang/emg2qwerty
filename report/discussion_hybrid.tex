@@ -8,9 +8,9 @@ The error breakdown suggests that the baseline's main weakness is
 \emph{detecting} keystrokes, not \emph{identifying} them. It sees only the past
 1\,s and has no memory beyond it. During fast typing, the muscle activity of
 neighboring keystrokes overlaps, and such a window tends to merge or miss them,
-which shows up as deletions. The BiLSTM can use the rhythm of the surrounding
+which shows up as insertions (characters missing from the prediction). The BiLSTM can use the rhythm of the surrounding
 keystrokes, and the activity that continues after a key press, to decide how
-many keystrokes occurred, and it more than halves the deletion rate.
+many keystrokes occurred, and it more than halves the insertion rate.
 Substitutions improve far less. Telling neighboring keys apart depends on fine
 spatial and spectral differences in the signal itself, which more temporal
 context cannot provide. The remaining error is therefore limited by the input
@@ -24,8 +24,8 @@ the baseline. This suggests that the hybrid does not win only because it is
 larger, and that the recurrent architecture itself contributes. The evidence is
 limited: the 128-unit result comes from a single seed, and we did not train a
 size-matched baseline (e.g.\ a wider TDS encoder with about 9M parameters),
-which would be the direct test. The 128-unit model also removes almost as many
-deletions as the full hybrid. This fits the view that what the LSTM adds is
+which would be the direct test. The 128-unit model also fixes almost as many
+missed keystrokes as the full hybrid. This fits the view that what the LSTM adds is
 long-range context for keystroke detection, which needs little extra capacity.
 
 \paragraph{Recurrent layers slow down the start of CTC training.}

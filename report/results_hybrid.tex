@@ -16,10 +16,12 @@ Under the shared 40-epoch protocol, adding the BiLSTM lowers test CER from
 so a gap of more than 5 CER is far larger than the run-to-run variation.
 
 \paragraph{Most of the gain comes from fewer missed keystrokes.}
-Table~\ref{tab:hybrid-errors} splits the test errors by type. Deletions (missed
-keystrokes) fall from \BaseTestDel\% to \HybTestDel\%, a \HybDelRelGain\%
+Table~\ref{tab:hybrid-errors} splits the test errors by type. Insertions,
+i.e.\ characters that must be added to the prediction because a keystroke was
+missed, fall from \BaseTestIns\% to \HybTestIns\%, a \HybInsRelGain\%
 relative reduction. Substitutions improve by only \HybSubRelGain\%
-(\BaseTestSub\% $\rightarrow$ \HybTestSub\%), and insertions barely change. For
+(\BaseTestSub\% $\rightarrow$ \HybTestSub\%), and deletions (spurious
+keystrokes) barely change. For
 the hybrid, substitutions make up three quarters of the remaining errors.
 
 \HybridAblationTable
@@ -34,9 +36,9 @@ epochs, every model has enough time to learn:
         test CER, 26\% fewer errors, the same relative gain as at 40 epochs.
   \item The 128-unit hybrid reaches \LongHybSmallTestCER\%. With only 24\% more
         parameters than the baseline, it recovers 72\% of the full hybrid's
-        improvement. It also removes nearly all of the baseline's excess
-        deletions (\LongBaseTestDel\% $\rightarrow$ \LongHybSmallTestDel\%,
-        the same rounded rate as the full hybrid).
+        improvement. It also fixes nearly all of the baseline's excess missed
+        keystrokes (insertions \LongBaseTestIns\% $\rightarrow$
+        \LongHybSmallTestIns\%, the same rounded rate as the full hybrid).
   \item The forward-only model is the exception. It stops predicting only blanks
         at epoch \LongHybUniEscape, after most of the learning-rate schedule has
         passed, and ends at \LongHybUniTestCER\%, worse than the baseline.

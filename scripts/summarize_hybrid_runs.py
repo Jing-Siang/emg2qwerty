@@ -14,8 +14,10 @@ cosine decay to max_epochs) depends on max_epochs:
   - 40 epochs: the shared group protocol (main comparison, 3 seeds)
   - 80 epochs: ablations (single seed), see notes/tds_bilstm_notes.md
 
-The repo's DER/IER columns are swapped (metrics.py calls
-editops(prediction, target)), so here: deletions = IER, insertions = DER.
+Error types follow the emg2qwerty definition (metrics.py calls
+editops(prediction, target)): the edits needed to turn the prediction into the
+target. Deletion (DER) = remove a spurious predicted character; insertion (IER) =
+add a missed character; substitution (SER) = replace a wrong character.
 
 Usage: python scripts/summarize_hybrid_runs.py
 """
@@ -152,14 +154,15 @@ def write_csv(runs: list[dict]) -> None:
         for r in runs:
             v, t = r["val"], r["test"]
             w.writerow([*r["key"], r["epochs"], r["seed"], f"{v['CER']:.3f}", f"{t['CER']:.3f}",
-                        f"{t['SER']:.3f}", f"{t['IER']:.3f}", f"{t['DER']:.3f}",
+                        f"{t['SER']:.3f}", f"{t['DER']:.3f}", f"{t['IER']:.3f}",
                         f"{r['curve']['train/CER'][-1]:.3f}", escape_epoch(r) or "", r["dir"]])
 
 
 def write_markdown(g40: dict, g80: dict, runs: list[dict]) -> None:
     L = ["# Results: baseline vs TDS + BiLSTM", "",
          "Subject 89335547, greedy CTC decoding. Values are mean ± sample std over seeds when n > 1. "
-         "Deletions/insertions use corrected columns (repo's DER/IER are swapped). "
+         "Error types are edits that turn the prediction into the target (emg2qwerty definition): "
+         "deletion = spurious character removed, insertion = missed character added. "
          "\"Starts learning\" = first epoch with val CER < 99% (before that the model outputs only blanks).", "",
          f"## Main comparison ({MAIN_EPOCHS} epochs)", "",
          "| Model | Params | Seeds (n) | val CER | test CER | Starts learning (epoch) |",
@@ -176,8 +179,8 @@ def write_markdown(g40: dict, g80: dict, runs: list[dict]) -> None:
     for key in (BASE, HYB):
         g = g40.get(key)
         if g:
-            L.append(f"| {TEX_ROW[key]} | {fmt([r['test']['SER'] for r in g])} | {fmt([r['test']['IER'] for r in g])} | "
-                     f"{fmt([r['test']['DER'] for r in g])} | {fmt([r['test']['CER'] for r in g])} |")
+            L.append(f"| {TEX_ROW[key]} | {fmt([r['test']['SER'] for r in g])} | {fmt([r['test']['DER'] for r in g])} | "
+                     f"{fmt([r['test']['IER'] for r in g])} | {fmt([r['test']['CER'] for r in g])} |")
 
     for title, groups, ep in (("Ablations at 40 epochs (optimization-limited, see notes)", g40, MAIN_EPOCHS),
                               ("Ablations at 80 epochs", g80, LONG_EPOCHS)):
@@ -191,7 +194,7 @@ def write_markdown(g40: dict, g80: dict, runs: list[dict]) -> None:
             g = groups[key]
             L.append(f"| {TEX_ROW[key]} | {PARAMS[key]} | {len(g)} | {fmt([r['val']['CER'] for r in g])} | "
                      f"{fmt([r['test']['CER'] for r in g])} | {fmt([r['test']['SER'] for r in g])} | "
-                     f"{fmt([r['test']['IER'] for r in g])} | {fmt([r['test']['DER'] for r in g])} | {fmt_escape(g)} |")
+                     f"{fmt([r['test']['DER'] for r in g])} | {fmt([r['test']['IER'] for r in g])} | {fmt_escape(g)} |")
 
     L += ["", "## Per-run results", "",
           "| Model | Epochs | Seed | val CER | test CER | train CER (last epoch) | Starts learning | Log dir |",
@@ -218,8 +221,8 @@ def write_latex(g40: dict, g80: dict) -> None:
         for key, g in groups.items():
             n = prefix + MACRO[key]
             for metric, split, col in (("ValCER", "val", "CER"), ("TestCER", "test", "CER"),
-                                       ("TestSub", "test", "SER"), ("TestDel", "test", "IER"),
-                                       ("TestIns", "test", "DER")):
+                                       ("TestSub", "test", "SER"), ("TestDel", "test", "DER"),
+                                       ("TestIns", "test", "IER")):
                 out.append(f"\\newcommand{{\\{n}{metric}}}{{{mean([r[split][col] for r in g]):.1f}}}")
             out.append(f"\\newcommand{{\\{n}Seeds}}{{{len(g)}}}")
             out.append(f"\\newcommand{{\\{n}Escape}}{{{fmt_escape(g)}}}")
@@ -230,7 +233,7 @@ def write_latex(g40: dict, g80: dict) -> None:
             bv, hv = mean([r["test"][col] for r in b]), mean([r["test"][col] for r in h])
             return f"{100 * (bv - hv) / bv:.0f}"
         out += [f"\\newcommand{{\\HybTestRelGain}}{{{rel('CER')}}}",
-                f"\\newcommand{{\\HybDelRelGain}}{{{rel('IER')}}}",
+                f"\\newcommand{{\\HybInsRelGain}}{{{rel('IER')}}}",
                 f"\\newcommand{{\\HybSubRelGain}}{{{rel('SER')}}}"]
 
     out += ["", "\\newcommand{\\HybridMainTable}{%", "\\begin{table}[t]", "\\centering",
@@ -248,15 +251,15 @@ def write_latex(g40: dict, g80: dict) -> None:
 
     out += ["\\newcommand{\\HybridErrorTable}{%", "\\begin{table}[t]", "\\centering",
             f"\\caption{{Test error breakdown ({MAIN_EPOCHS} epochs; \\% of target characters), mean $\\pm$ std over seeds. "
-            "Deletions = missed keystrokes, insertions = spurious keystrokes. The emg2qwerty code labels "
-            "these two columns the other way round (IER/DER); we verified the mapping with constructed examples.}",
+            "Error types count the edits that turn the prediction into the reference (emg2qwerty definition): "
+            "a deletion removes a spurious character, an insertion adds a missed one.}",
             "\\label{tab:hybrid-errors}", "\\small", "\\begin{tabular}{lcccc}", "\\toprule",
             "Model & Substitutions & Deletions & Insertions & CER \\\\", "\\midrule"]
     for key in (BASE, HYB):
         g = g40.get(key)
         if g:
-            out.append(f"{TEX_ROW[key]} & {ms([r['test']['SER'] for r in g])} & {ms([r['test']['IER'] for r in g])} & "
-                       f"{ms([r['test']['DER'] for r in g])} & {ms([r['test']['CER'] for r in g])} \\\\")
+            out.append(f"{TEX_ROW[key]} & {ms([r['test']['SER'] for r in g])} & {ms([r['test']['DER'] for r in g])} & "
+                       f"{ms([r['test']['IER'] for r in g])} & {ms([r['test']['CER'] for r in g])} \\\\")
     out += ["\\bottomrule", "\\end{tabular}", "\\end{table}}", ""]
 
     out += ["\\newcommand{\\HybridAblationTable}{%", "\\begin{table}[t]", "\\centering",

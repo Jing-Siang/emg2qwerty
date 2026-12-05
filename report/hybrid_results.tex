@@ -3,32 +3,32 @@
 \newcommand{\BaseValCER}{22.9}
 \newcommand{\BaseTestCER}{24.8}
 \newcommand{\BaseTestSub}{16.2}
-\newcommand{\BaseTestDel}{6.3}
-\newcommand{\BaseTestIns}{2.4}
+\newcommand{\BaseTestDel}{2.4}
+\newcommand{\BaseTestIns}{6.3}
 \newcommand{\BaseSeeds}{3}
 \newcommand{\BaseEscape}{11, 10, 10}
 \newcommand{\BaseTrainCER}{21.6}
 \newcommand{\HybValCER}{17.6}
 \newcommand{\HybTestCER}{18.6}
 \newcommand{\HybTestSub}{13.9}
-\newcommand{\HybTestDel}{2.4}
-\newcommand{\HybTestIns}{2.2}
+\newcommand{\HybTestDel}{2.2}
+\newcommand{\HybTestIns}{2.4}
 \newcommand{\HybSeeds}{3}
 \newcommand{\HybEscape}{18, 19, 18}
 \newcommand{\HybTrainCER}{15.3}
 \newcommand{\HybSmallValCER}{22.0}
 \newcommand{\HybSmallTestCER}{22.6}
 \newcommand{\HybSmallTestSub}{16.4}
-\newcommand{\HybSmallTestDel}{3.8}
-\newcommand{\HybSmallTestIns}{2.4}
+\newcommand{\HybSmallTestDel}{2.4}
+\newcommand{\HybSmallTestIns}{3.8}
 \newcommand{\HybSmallSeeds}{1}
 \newcommand{\HybSmallEscape}{24}
 \newcommand{\HybSmallTrainCER}{22.0}
 \newcommand{\HybUniValCER}{100.0}
 \newcommand{\HybUniTestCER}{100.0}
 \newcommand{\HybUniTestSub}{0.0}
-\newcommand{\HybUniTestDel}{100.0}
-\newcommand{\HybUniTestIns}{0.0}
+\newcommand{\HybUniTestDel}{0.0}
+\newcommand{\HybUniTestIns}{100.0}
 \newcommand{\HybUniSeeds}{1}
 \newcommand{\HybUniEscape}{never}
 \newcommand{\HybUniTrainCER}{100.0}
@@ -43,29 +43,29 @@
 \newcommand{\LongHybSmallValCER}{16.1}
 \newcommand{\LongHybSmallTestCER}{17.3}
 \newcommand{\LongHybSmallTestSub}{13.4}
-\newcommand{\LongHybSmallTestDel}{1.9}
-\newcommand{\LongHybSmallTestIns}{2.0}
+\newcommand{\LongHybSmallTestDel}{2.0}
+\newcommand{\LongHybSmallTestIns}{1.9}
 \newcommand{\LongHybSmallSeeds}{1}
 \newcommand{\LongHybSmallEscape}{23}
 \newcommand{\LongHybSmallTrainCER}{5.9}
 \newcommand{\LongHybUniValCER}{26.9}
 \newcommand{\LongHybUniTestCER}{27.5}
 \newcommand{\LongHybUniTestSub}{21.1}
-\newcommand{\LongHybUniTestDel}{3.7}
-\newcommand{\LongHybUniTestIns}{2.7}
+\newcommand{\LongHybUniTestDel}{2.7}
+\newcommand{\LongHybUniTestIns}{3.7}
 \newcommand{\LongHybUniSeeds}{1}
 \newcommand{\LongHybUniEscape}{51}
 \newcommand{\LongHybUniTrainCER}{28.2}
 \newcommand{\LongBaseValCER}{18.7}
 \newcommand{\LongBaseTestCER}{21.3}
 \newcommand{\LongBaseTestSub}{14.6}
-\newcommand{\LongBaseTestDel}{4.4}
-\newcommand{\LongBaseTestIns}{2.3}
+\newcommand{\LongBaseTestDel}{2.3}
+\newcommand{\LongBaseTestIns}{4.4}
 \newcommand{\LongBaseSeeds}{1}
 \newcommand{\LongBaseEscape}{11}
 \newcommand{\LongBaseTrainCER}{5.1}
 \newcommand{\HybTestRelGain}{25}
-\newcommand{\HybDelRelGain}{61}
+\newcommand{\HybInsRelGain}{61}
 \newcommand{\HybSubRelGain}{14}
 
 \newcommand{\HybridMainTable}{%
@@ -87,15 +87,15 @@ TDS + BiLSTM (256/dir.) & 8.95M & 3 & 17.60 $\pm$ 0.09 & 18.61 $\pm$ 0.04 & 18, 
 \newcommand{\HybridErrorTable}{%
 \begin{table}[t]
 \centering
-\caption{Test error breakdown (40 epochs; \% of target characters), mean $\pm$ std over seeds. Deletions = missed keystrokes, insertions = spurious keystrokes. The emg2qwerty code labels these two columns the other way round (IER/DER); we verified the mapping with constructed examples.}
+\caption{Test error breakdown (40 epochs; \% of target characters), mean $\pm$ std over seeds. Error types count the edits that turn the prediction into the reference (emg2qwerty definition): a deletion removes a spurious character, an insertion adds a missed one.}
 \label{tab:hybrid-errors}
 \small
 \begin{tabular}{lcccc}
 \toprule
 Model & Substitutions & Deletions & Insertions & CER \\
 \midrule
-TDS (baseline) & 16.15 $\pm$ 0.30 & 6.25 $\pm$ 0.37 & 2.41 $\pm$ 0.16 & 24.81 $\pm$ 0.20 \\
-TDS + BiLSTM (256/dir.) & 13.95 $\pm$ 0.29 & 2.43 $\pm$ 0.25 & 2.23 $\pm$ 0.04 & 18.61 $\pm$ 0.04 \\
+TDS (baseline) & 16.15 $\pm$ 0.30 & 2.41 $\pm$ 0.16 & 6.25 $\pm$ 0.37 & 24.81 $\pm$ 0.20 \\
+TDS + BiLSTM (256/dir.) & 13.95 $\pm$ 0.29 & 2.23 $\pm$ 0.04 & 2.43 $\pm$ 0.25 & 18.61 $\pm$ 0.04 \\
 \bottomrule
 \end{tabular}
 \end{table}}

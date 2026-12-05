@@ -44,12 +44,19 @@ report section (see section 8).
 | Decoding | Greedy CTC | Repo default |
 | Hardware | GCP VM, 1× NVIDIA L4 (24 GB) | One 40-epoch run takes about 31–34 min |
 
-**Metric caveat (verified):** the repo's `DER` and `IER` columns are **swapped**.
-`emg2qwerty/metrics.py` calls `Levenshtein.editops(prediction, target)`. Checked
-with constructed examples: a prediction of `helo` for the target `hello` (a missed
-key) is reported as IER = 20, and `helllo` (an extra key) as DER = 20. In these
-notes and in `results/`, **deletions = the repo's IER column and insertions = the
-repo's DER column.** CER and SER are correct.
+**Error-type definition (we follow the project's):** `emg2qwerty/metrics.py` calls
+`Levenshtein.editops(prediction, target)`, so error types count the edits needed
+to turn the **prediction into the target**:
+- **Deletion (DER)** = remove a spurious character the model predicted (extra keystroke).
+- **Insertion (IER)** = add a character the model missed (missed keystroke).
+- **Substitution (SER)** = replace a wrong character.
+
+Checked with constructed examples: predicting `helo` for `hello` (a missed key)
+gives IER = 20; `helllo` (an extra key) gives DER = 20. This is the opposite of
+the usual speech-recognition convention (which counts edits from the reference),
+so the report states the definition explicitly. **Missed keystrokes = insertions.**
+(Earlier versions of these notes used the speech-recognition convention; changed
+on 2026-12-05.)
 
 ## 3. Model
 
@@ -101,13 +108,13 @@ seed-to-seed std is ≤ 0.6, so the gap is many times larger than the noise.
 
 Per-run values and log directories are in `results/summary.md`.
 
-### 4.2 Test error breakdown, 3 seeds (columns corrected)
+### 4.2 Test error breakdown, 3 seeds (project definition)
 
 | | Baseline | Hybrid | Relative change |
 |---|---|---|---|
 | Substitutions | 16.15 ± 0.30 | 13.95 ± 0.29 | −14% |
-| **Deletions** (missed keys) | 6.25 ± 0.37 | 2.43 ± 0.25 | **−61%** |
-| Insertions (extra keys) | 2.41 ± 0.16 | 2.23 ± 0.04 | −7% |
+| **Insertions** (missed keys) | 6.25 ± 0.37 | 2.43 ± 0.25 | **−61%** |
+| Deletions (extra keys) | 2.41 ± 0.16 | 2.23 ± 0.04 | −7% |
 
 ### 4.3 Training curves: when each model stops predicting only blanks
 
@@ -143,18 +150,19 @@ learning-rate schedule stretches to `max_epochs`. That makes these numbers
 comparable with each other but **not** with the 40-epoch table. Script:
 `scripts/run_ablation80_batch.sh`. Figure: `results/ablation80_curves.pdf`.
 
-| Model | Params | val CER | test CER | Subs | Dels | Ins | Starts learning | train CER (last epoch) |
+| Model | Params | val CER | test CER | Subs | Dels (extra) | Ins (missed) | Starts learning | train CER (last epoch) |
 |---|---|---|---|---|---|---|---|---|
-| Baseline TDS | 5.29M | 18.74 | 21.31 | 14.59 | 4.39 | 2.33 | 11 | 5.1 |
-| **Hybrid 256** | 8.95M | **15.71** | **15.78** | 12.04 | 1.86 | 1.88 | 17 | 4.9 |
-| Hybrid 128 | 6.56M | 16.11 | 17.31 | 13.36 | 1.92 | 2.03 | 23 | 5.9 |
-| Forward-only (256) | 6.82M | 26.94 | 27.47 | 21.07 | 3.67 | 2.72 | **51** | 28.2 |
+| Baseline TDS | 5.29M | 18.74 | 21.31 | 14.59 | 2.33 | 4.39 | 11 | 5.1 |
+| **Hybrid 256** | 8.95M | **15.71** | **15.78** | 12.04 | 1.88 | 1.86 | 17 | 4.9 |
+| Hybrid 128 | 6.56M | 16.11 | 17.31 | 13.36 | 2.03 | 1.92 | 23 | 5.9 |
+| Forward-only (256) | 6.82M | 26.94 | 27.47 | 21.07 | 2.72 | 3.67 | **51** | 28.2 |
 
 What the 80-epoch runs show:
-- **The gain comes from recurrence, not size.** Hidden 128 has only 1.27M (24%)
-  more parameters than the baseline, yet it cuts test CER from 21.3 to 17.3.
-  That is 72% of the full hybrid's improvement (21.3 → 15.8). Its deletions
-  (1.92) are almost as low as the full hybrid's (1.86).
+- **The gain suggests recurrence matters, not only size.** Hidden 128 has only
+  1.27M (24%) more parameters than the baseline, yet it cuts test CER from 21.3
+  to 17.3. That is 72% of the full hybrid's improvement (21.3 → 15.8). Its
+  insertions (missed keys, 1.92) are almost as low as the full hybrid's (1.86).
+  Single seed, and no size-matched baseline.
 - **The hybrid's advantage survives a longer budget.** Test CER 15.8 vs 21.3,
   i.e. 26% fewer errors, the same relative gain as at 40 epochs (25%). Both
   models improve with more epochs.
@@ -174,7 +182,7 @@ What the 80-epoch runs show:
 
 1. **The hybrid clearly beats the baseline**: −5.3 val CER and −6.2 test CER over
    3 seeds, with std ≤ 0.6.
-2. **Most of the gain comes from fewer missed keystrokes.** Deletions −61%,
+2. **Most of the gain comes from fewer missed keystrokes.** Insertions −61%,
    substitutions only −14%.
    - *Interpretation:* with a 1 s past-only view, the conv encoder merges or drops
      keystrokes that come close together. The BiLSTM uses the whole window in both
@@ -202,7 +210,7 @@ What the 80-epoch runs show:
 6. **The gain suggests recurrence matters, not only parameter count** (80-epoch
    ablation, 4.5; single seed, and no size-matched TDS baseline yet). The
    hidden-128 hybrid gets 72% of the improvement with only 24% more parameters
-   than the baseline, and nearly all of the deletion reduction.
+   than the baseline, and nearly all of the reduction in missed keystrokes.
 7. **The advantage holds with a longer budget:** −26% test CER at 80 epochs vs
    −25% at 40.
 8. **The backward direction matters for trainability.** Forward-only starts
@@ -302,3 +310,7 @@ What the 80-epoch runs show:
   exited cleanly). Result: the gain comes from recurrence, not size; forward-only
   is still optimization-limited (section 4.5). Wrote the report sections in
   `report/`.
+- **2026-12-05:** softened overstated claims (recurrence vs size, full-session
+  test, generalization). Switched error types to the project's own definition
+  (edits from prediction to target: missed keystrokes = insertions, extra
+  keystrokes = deletions); tables, report and notes updated.

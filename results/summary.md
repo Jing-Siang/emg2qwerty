@@ -1,6 +1,6 @@
 # Results: baseline vs TDS + BiLSTM
 
-Subject 89335547, greedy CTC decoding. Values are mean ± sample std over seeds when n > 1. Deletions/insertions use corrected columns (repo's DER/IER are swapped). "Starts learning" = first epoch with val CER < 99% (before that the model outputs only blanks).
+Subject 89335547, greedy CTC decoding. Values are mean ± sample std over seeds when n > 1. Error types are edits that turn the prediction into the target (emg2qwerty definition): deletion = spurious character removed, insertion = missed character added. "Starts learning" = first epoch with val CER < 99% (before that the model outputs only blanks).
 
 ## Main comparison (40 epochs)
 
@@ -13,24 +13,24 @@ Subject 89335547, greedy CTC decoding. Values are mean ± sample std over seeds 
 
 | Model | Substitutions | Deletions | Insertions | Total CER |
 |---|---|---|---|---|
-| TDS (baseline) | 16.15 ± 0.30 | 6.25 ± 0.37 | 2.41 ± 0.16 | 24.81 ± 0.20 |
-| TDS + BiLSTM (256/dir.) | 13.95 ± 0.29 | 2.43 ± 0.25 | 2.23 ± 0.04 | 18.61 ± 0.04 |
+| TDS (baseline) | 16.15 ± 0.30 | 2.41 ± 0.16 | 6.25 ± 0.37 | 24.81 ± 0.20 |
+| TDS + BiLSTM (256/dir.) | 13.95 ± 0.29 | 2.23 ± 0.04 | 2.43 ± 0.25 | 18.61 ± 0.04 |
 
 ## Ablations at 40 epochs (optimization-limited, see notes)
 
 | Model | Params | n | val CER | test CER | Subs | Dels | Ins | Starts learning (epoch) |
 |---|---|---|---|---|---|---|---|---|
-| TDS + BiLSTM, 128/dir. | 6.56M | 1 | 22.02 | 22.63 | 16.40 | 3.80 | 2.42 | 24 |
-| TDS + LSTM, forward-only | 6.82M | 1 | 100.00 | 100.00 | 0.00 | 100.00 | 0.00 | never |
+| TDS + BiLSTM, 128/dir. | 6.56M | 1 | 22.02 | 22.63 | 16.40 | 2.42 | 3.80 | 24 |
+| TDS + LSTM, forward-only | 6.82M | 1 | 100.00 | 100.00 | 0.00 | 0.00 | 100.00 | never |
 
 ## Ablations at 80 epochs
 
 | Model | Params | n | val CER | test CER | Subs | Dels | Ins | Starts learning (epoch) |
 |---|---|---|---|---|---|---|---|---|
-| TDS (baseline) | 5.29M | 1 | 18.74 | 21.31 | 14.59 | 4.39 | 2.33 | 11 |
-| TDS + BiLSTM (256/dir.) | 8.95M | 1 | 15.71 | 15.78 | 12.04 | 1.86 | 1.88 | 17 |
-| TDS + BiLSTM, 128/dir. | 6.56M | 1 | 16.11 | 17.31 | 13.36 | 1.92 | 2.03 | 23 |
-| TDS + LSTM, forward-only | 6.82M | 1 | 26.94 | 27.47 | 21.07 | 3.67 | 2.72 | 51 |
+| TDS (baseline) | 5.29M | 1 | 18.74 | 21.31 | 14.59 | 2.33 | 4.39 | 11 |
+| TDS + BiLSTM (256/dir.) | 8.95M | 1 | 15.71 | 15.78 | 12.04 | 1.88 | 1.86 | 17 |
+| TDS + BiLSTM, 128/dir. | 6.56M | 1 | 16.11 | 17.31 | 13.36 | 2.03 | 1.92 | 23 |
+| TDS + LSTM, forward-only | 6.82M | 1 | 26.94 | 27.47 | 21.07 | 2.72 | 3.67 | 51 |
 
 ## Per-run results
 
